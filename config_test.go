@@ -351,7 +351,7 @@ func TestValidateConfigRejectsInvalidValues(t *testing.T) {
 		MinSaveSizeMiB:   1,
 		CompressionLevel: 3,
 	}
-	maxMiB := uint64(^uint64(0)>>1)/(1024*1024)
+	maxMiB := uint64(^uint64(0)>>1) / (1024 * 1024)
 	tests := []struct {
 		name string
 		edit func(*BackupConfig)

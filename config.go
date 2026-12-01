@@ -40,7 +40,7 @@ func configPath(name string) (string, error) {
 	return filepath.Join(configDirectory(), name+".json"), nil
 }
 
-func loadBackupConfig(name string) (BackupConfig, error) {
+func loadBackupConfig(name string) (config BackupConfig, err error) {
 	path, err := configPath(name)
 	if err != nil {
 		return BackupConfig{}, err
@@ -52,9 +52,12 @@ func loadBackupConfig(name string) (BackupConfig, error) {
 		}
 		return BackupConfig{}, fmt.Errorf("open configuration %q: %w", name, err)
 	}
-	defer file.Close()
+	defer func() {
+		if closeErr := file.Close(); closeErr != nil {
+			err = errors.Join(err, fmt.Errorf("close configuration %q: %w", name, closeErr))
+		}
+	}()
 
-	var config BackupConfig
 	decoder := json.NewDecoder(file)
 	if err := decoder.Decode(&config); err != nil {
 		return BackupConfig{}, fmt.Errorf("read configuration %q: %w", name, err)
@@ -110,7 +113,7 @@ func runConfigCommand(args []string, stdout io.Writer) error {
 
 func createConfig(args []string, stdout io.Writer) error {
 	if len(args) == 0 {
-		return errors.New("usage: db_backup config create <name> --docker-container ... --db-name ... --backup-dir ... --min-save-size ... --compression-level ...")
+		return errors.New("usage: db_backup config create NAME --docker-container NAME --db-name NAME --backup-dir PATH --min-save-size MIB --compression-level LEVEL")
 	}
 	name := args[0]
 	path, err := configPath(name)
@@ -164,16 +167,30 @@ func createConfig(args []string, stdout io.Writer) error {
 		return fmt.Errorf("create configuration %q: %w", name, err)
 	}
 	if _, err := file.Write(append(data, '\n')); err != nil {
-		file.Close()
-		os.Remove(path)
-		return fmt.Errorf("write configuration %q: %w", name, err)
+		closeErr := file.Close()
+		removeErr := os.Remove(path)
+		return errors.Join(
+			fmt.Errorf("write configuration %q: %w", name, err),
+			wrapCleanupError("close configuration", name, closeErr),
+			wrapCleanupError("remove incomplete configuration", name, removeErr),
+		)
 	}
 	if err := file.Close(); err != nil {
-		os.Remove(path)
-		return fmt.Errorf("close configuration %q: %w", name, err)
+		removeErr := os.Remove(path)
+		return errors.Join(
+			fmt.Errorf("close configuration %q: %w", name, err),
+			wrapCleanupError("remove incomplete configuration", name, removeErr),
+		)
 	}
 	_, err = fmt.Fprintf(stdout, "Created configuration %q\n", name)
 	return err
+}
+
+func wrapCleanupError(operation, name string, err error) error {
+	if err == nil {
+		return nil
+	}
+	return fmt.Errorf("%s %q: %w", operation, name, err)
 }
 
 func listConfigs(stdout io.Writer) error {
