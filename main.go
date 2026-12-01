@@ -17,6 +17,13 @@ const NumberSoftDelete = 1
 
 func main() {
 	log.SetFlags(log.Ldate | log.Lmicroseconds)
+	if len(os.Args) > 1 && os.Args[1] == "config" {
+		if err := runConfigCommand(os.Args[2:], os.Stdout); err != nil {
+			fmt.Fprintln(os.Stderr, "Error:", err)
+			os.Exit(1)
+		}
+		return
+	}
 	dbService, dbName, backupType, compressionLevel, backupDir, minSaveSize := ParseArgs()
 
 	date := time.Now().Format(time.DateOnly)
