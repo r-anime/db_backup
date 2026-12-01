@@ -35,40 +35,59 @@ Cry if these instructions don't work, cause you're on your own.
 
 ## Usage
 
-```bash
-# Basic usage
-./db_backup -d stage_db -n r_anime_staging -t daily -c 5
-
-# Flags
--d, --docker-container string   the docker (not compose) container name for the db (default "modbot-db")
--n, --db-name string            the name of the database (default "r_anime")
--t, --backup-type string        the backup series label (yearly, monthly, weekly, daily, manual) (default "manual")
--c, --compression-level int8    the compression level (1 - 19) (default 3)
--b, --backup-dir string         the directory the backups are located in (default "/srv/prod/backup/")
--m, --min-save-size uint16      the minimum file size to consider for saving in MiB (default 2048)
-
-### Examples
+Configurations are stored as JSON files in `/etc/db_backup`, one file per name. Creating a configuration requires all five defaults:
 
 ```bash
-# Normal dev like run
-go run . -d stage-modbot-db -n r_anime_staging -t manual
+sudo db_backup config create modbot \
+  --docker-container modbot-db \
+  --db-name r_anime \
+  --backup-dir /srv/prod/backup/ \
+  --min-save-size 2048 \
+  --compression-level 3
+```
 
-# Using build and running with default values
+List saved configurations and their values with:
+
+```bash
+db_backup config list
+```
+
+Run a backup by naming its configuration. Backup type remains a per-run option; explicit configuration flags override that run's saved defaults.
+
+```bash
+sudo db_backup modbot
+sudo db_backup modbot --backup-type daily --compression-level 5
+```
+
+Available per-run flags:
+
+- `-d, --docker-container`: override the configured Docker container
+- `-n, --db-name`: override the configured database name
+- `-t, --backup-type`: backup series label (yearly, monthly, weekly, daily, manual; default `manual`)
+- `-c, --compression-level`: override compression level (1-19)
+- `-b, --backup-dir`: override the configured backup directory
+- `-m, --min-save-size`: override minimum file size in MiB
+
+For local development, set `DB_BACKUP_CONFIG_DIR` to use a writable directory instead of `/etc/db_backup`:
+
+```bash
+export DB_BACKUP_CONFIG_DIR=./configs
+go run . config create stage \
+  --docker-container stage-modbot-db \
+  --db-name r_anime_staging \
+  --backup-dir ./backups \
+  --min-save-size 2048 \
+  --compression-level 5
+go run . config list
+go run . stage --backup-type daily
+```
+
+```bash
+# Build and run a named configuration
 go build -o ./bin/db_backup
-./bin/db_backup
+./bin/db_backup modbot
 
-# Using docker compose (has some issues with volume management)
-docker compose run --build --rm db_backup -d stage-modbot-db -n r_anime_staging -t manual
-
-# On prod
-
-# Normal manual backup
-sudo db_backup
-
-# or with some default flags explicitly listed that you might want to change
-sudo db_backup -d modbot-db -n r_anime -t manual -c 3
-
-# Help for options
+# Help
 db_backup --help
 ```
 

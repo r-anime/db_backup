@@ -5,7 +5,8 @@ services:
   # only for dev / testing purposes
   db_backup:
     build: .
-    command: ./db_backup -s stage_db -d stage-modbot-db -n stage_r_anime -t weekly
+    command: stage --backup-type weekly
     volumes:
+      - ./configs:/etc/db_backup:ro
       - ./ztest/srv:/srv
       - /var/run/docker.sock:/var/run/docker.sock
