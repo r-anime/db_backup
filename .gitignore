@@ -33,3 +33,4 @@ go.work.sum
 .vscode/
 
 ztest
+/db_backup
